@@ -5,7 +5,7 @@ from typing import Dict
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from scipy.stats import chisquare
+import mpmath as mp
 
 st.set_page_config(
     page_title="AI Recruiting Bias Dashboard",
@@ -45,6 +45,23 @@ def _assign_age_group(age: float) -> str:
     if age < 50:
         return "40s"
     return "50s"
+
+
+def _chi_square_p_value(observed: pd.Series) -> float:
+    total = observed.sum()
+    categories = len(observed)
+    if total == 0 or categories <= 1:
+        return 1.0
+
+    expected = total / categories
+    chi_stat = sum(((count - expected) ** 2) / expected for count in observed)
+    degrees_of_freedom = categories - 1
+    s = degrees_of_freedom / 2
+    x = chi_stat / 2
+
+    # Upper incomplete gamma ratio equals chi-square survival function
+    p_value = mp.gammainc(s, x, mp.inf) / mp.gamma(s)
+    return float(max(min(p_value, 1.0), 0.0))
 
 
 def _read_csv_with_fallback(path: Path) -> pd.DataFrame:
@@ -108,12 +125,7 @@ def compute_summary(df: pd.DataFrame, base_df: pd.DataFrame) -> Dict[str, pd.Ser
         .astype(int)
     )
     total = candidate_counts.sum()
-    expected = [total / len(candidate_counts)] * len(candidate_counts) if total else None
-    p_value = (
-        chisquare(candidate_counts.values, f_exp=expected).pvalue
-        if expected is not None
-        else 1.0
-    )
+    p_value = _chi_square_p_value(candidate_counts)
     return {
         "candidate_counts": candidate_counts,
         "gender_counts": gender_counts,
