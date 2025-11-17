@@ -17,5 +17,5 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# Local data artifacts (add to repo only if needed)
-*.csv
+# Local export artifacts (uncomment to ignore large ad-hoc CSVs)
+# *.csv
